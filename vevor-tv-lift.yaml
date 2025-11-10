@@ -8,6 +8,12 @@
 # Inspired by: Upsy Desky project (https://upsy-desky.tjhorner.dev/)
 # =============================================================================
 
+# Project metadata (displays at bottom of WebUI)
+esphome:
+  project:
+    name: "thomaskasparek.upsy-tvy"
+    version: "1.0.2"
+
 # =============================================================================
 # VEVOR TV LIFT COMMUNICATION PROTOCOL
 # =============================================================================
@@ -111,15 +117,16 @@ uart:
             }
 
 # Status LED (optional, can be overridden)
+# Automatically shows device/WiFi/API status and blinks on activity
 light:
   - platform: status_led
-    name: "${friendly_name} Status"
+    name: "Status LED"
     pin: ${status_led_pin}
 
 # Lift Control Buttons
 button:
   - platform: template
-    name: "${friendly_name} Up"
+    name: "Adjust Up"
     icon: "mdi:arrow-up-bold"
     on_press:
       - logger.log: "Sending UP command (55 AA E1 E1 E1)"
@@ -128,7 +135,7 @@ button:
           data: [0x55, 0xAA, 0xE1, 0xE1, 0xE1]
       
   - platform: template
-    name: "${friendly_name} Down"
+    name: "Adjust Down"
     icon: "mdi:arrow-down-bold"
     on_press:
       - logger.log: "Sending DOWN command (55 AA E2 E2 E2)"
@@ -137,7 +144,7 @@ button:
           data: [0x55, 0xAA, 0xE2, 0xE2, 0xE2]
       
   - platform: template
-    name: "${friendly_name} Stop"
+    name: "Adjust Stop"
     icon: "mdi:stop"
     on_press:
       - logger.log: "Sending STOP command (55 AA E3 E3 E3)"
@@ -146,7 +153,7 @@ button:
           data: [0x55, 0xAA, 0xE3, 0xE3, 0xE3]
 
   - platform: template
-    name: "${friendly_name} Preset 1"
+    name: "Preset 1"
     icon: "mdi:numeric-1-box"
     on_press:
       - logger.log: "Recalling Preset 1 (55 AA D1 D1 D1)"
@@ -155,7 +162,7 @@ button:
           data: [0x55, 0xAA, 0xD1, 0xD1, 0xD1]
       
   - platform: template
-    name: "${friendly_name} Preset 2"
+    name: "Preset 2"
     icon: "mdi:numeric-2-box"
     on_press:
       - logger.log: "Recalling Preset 2 (55 AA D2 D2 D2)"
@@ -164,7 +171,7 @@ button:
           data: [0x55, 0xAA, 0xD2, 0xD2, 0xD2]
       
   - platform: template
-    name: "${friendly_name} Preset 3"
+    name: "Preset 3"
     icon: "mdi:numeric-3-box"
     on_press:
       - logger.log: "Recalling Preset 3 (55 AA D3 D3 D3)"
@@ -173,7 +180,7 @@ button:
           data: [0x55, 0xAA, 0xD3, 0xD3, 0xD3]
       
   - platform: template
-    name: "${friendly_name} Preset 4"
+    name: "Preset 4"
     icon: "mdi:numeric-4-box"
     on_press:
       - logger.log: "Recalling Preset 4 (55 AA D7 D7 D7)"
@@ -182,7 +189,7 @@ button:
           data: [0x55, 0xAA, 0xD7, 0xD7, 0xD7]
 
   - platform: template
-    name: "${friendly_name} Set Preset 1"
+    name: "Set Preset 1"
     icon: "mdi:content-save-outline"
     on_press:
       - logger.log: "Saving current height as Preset 1 (55 AA C1 C1 C1)"
@@ -191,7 +198,7 @@ button:
           data: [0x55, 0xAA, 0xC1, 0xC1, 0xC1]
       
   - platform: template
-    name: "${friendly_name} Set Preset 2"
+    name: "Set Preset 2"
     icon: "mdi:content-save-outline"
     on_press:
       - logger.log: "Saving current height as Preset 2 (55 AA C2 C2 C2)"
@@ -200,7 +207,7 @@ button:
           data: [0x55, 0xAA, 0xC2, 0xC2, 0xC2]
       
   - platform: template
-    name: "${friendly_name} Set Preset 3"
+    name: "Set Preset 3"
     icon: "mdi:content-save-outline"
     on_press:
       - logger.log: "Saving current height as Preset 3 (55 AA C3 C3 C3)"
@@ -209,7 +216,7 @@ button:
           data: [0x55, 0xAA, 0xC3, 0xC3, 0xC3]
       
   - platform: template
-    name: "${friendly_name} Set Preset 4"
+    name: "Set Preset 4"
     icon: "mdi:content-save-outline"
     on_press:
       - logger.log: "Saving current height as Preset 4 (55 AA C4 C4 C4)"
@@ -220,7 +227,7 @@ button:
 # TV Lift Height Sensor
 sensor:
   - platform: template
-    name: "${friendly_name} Height"
+    name: "Height"
     id: tv_lift_height
     unit_of_measurement: "cm"
     icon: "mdi:arrow-expand-vertical"
@@ -237,7 +244,7 @@ sensor:
 # Configuration Settings
 select:
   - platform: template
-    name: "${friendly_name} Height Units"
+    name: "Height Units"
     id: height_units
     icon: "mdi:ruler"
     optimistic: true
@@ -253,42 +260,47 @@ select:
             bool new_metric = (x == "Centimeters");
             if (id(use_metric) != new_metric) {
               id(use_metric) = new_metric;
+              
               // Update units for all height-related components
               auto unit = new_metric ? "cm" : "in";
               id(tv_lift_height).set_unit_of_measurement(unit);
               id(min_target_height).traits.set_unit_of_measurement(unit);
               id(max_target_height).traits.set_unit_of_measurement(unit);
+              id(installation_offset).traits.set_unit_of_measurement(unit);
+              
+              // Update ranges and current values
+              if (new_metric) {
+                // Switching to cm
+                id(min_target_height).traits.set_min_value(40);
+                id(min_target_height).traits.set_max_value(130);
+                id(max_target_height).traits.set_min_value(40);
+                id(max_target_height).traits.set_max_value(130);
+                id(installation_offset).traits.set_min_value(-50);
+                id(installation_offset).traits.set_max_value(50);
+                id(installation_offset).traits.set_step(0.1);
+                // Publish current values in cm
+                id(min_target_height).publish_state(id(min_height_cm));
+                id(max_target_height).publish_state(id(max_height_cm));
+                id(installation_offset).publish_state(id(installation_offset_cm));
+              } else {
+                // Switching to inches
+                id(min_target_height).traits.set_min_value(16);
+                id(min_target_height).traits.set_max_value(51);
+                id(max_target_height).traits.set_min_value(16);
+                id(max_target_height).traits.set_max_value(51);
+                id(installation_offset).traits.set_min_value(-20);
+                id(installation_offset).traits.set_max_value(20);
+                id(installation_offset).traits.set_step(0.05);
+                // Publish current values in inches
+                id(min_target_height).publish_state(id(min_height_cm) / 2.54);
+                id(max_target_height).publish_state(id(max_height_cm) / 2.54);
+                id(installation_offset).publish_state(id(installation_offset_cm) / 2.54);
+              }
             }
-  
-  - platform: template
-    name: "${friendly_name} Debug Level"
-    id: debug_level
-    icon: "mdi:bug"
-    optimistic: true
-    options:
-      - "ERROR"
-      - "WARN"
-      - "INFO"
-      - "DEBUG"
-      - "VERBOSE"
-    initial_option: "INFO"
-    restore_value: true
-    on_value:
-      then:
-        - logger.log:
-            format: "Debug level changed to: %s"
-            args: ['x.c_str()']
-        - lambda: |-
-            // Update logger level dynamically
-            if (x == "ERROR") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_ERROR);
-            else if (x == "WARN") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_WARN);
-            else if (x == "INFO") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_INFO);
-            else if (x == "DEBUG") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_DEBUG);
-            else if (x == "VERBOSE") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_VERBOSE);
 
 number:
   - platform: template
-    name: "${friendly_name} Min Target Height"
+    name: "Height Min"
     id: min_target_height
     icon: "mdi:arrow-collapse-down"
     unit_of_measurement: "cm"
@@ -296,10 +308,10 @@ number:
     max_value: 130
     step: 1
     mode: slider
-    optimistic: true
+    optimistic: false
     restore_value: true
     initial_value: 60
-    on_value:
+    set_action:
       then:
         - lambda: |-
             if (id(use_metric)) {
@@ -307,10 +319,11 @@ number:
             } else {
               id(min_height_cm) = x * 2.54;
             }
+            id(min_target_height).publish_state(x);
             ESP_LOGI("config", "Min height set to %.1f cm (%.1f in)", id(min_height_cm), id(min_height_cm) / 2.54);
   
   - platform: template
-    name: "${friendly_name} Max Target Height"
+    name: "Height Max"
     id: max_target_height
     icon: "mdi:arrow-collapse-up"
     unit_of_measurement: "cm"
@@ -318,10 +331,10 @@ number:
     max_value: 130
     step: 1
     mode: slider
-    optimistic: true
+    optimistic: false
     restore_value: true
     initial_value: 125
-    on_value:
+    set_action:
       then:
         - lambda: |-
             if (id(use_metric)) {
@@ -329,10 +342,11 @@ number:
             } else {
               id(max_height_cm) = x * 2.54;
             }
+            id(max_target_height).publish_state(x);
             ESP_LOGI("config", "Max height set to %.1f cm (%.1f in)", id(max_height_cm), id(max_height_cm) / 2.54);
   
   - platform: template
-    name: "${friendly_name} Installation Offset"
+    name: "Height Offset"
     id: installation_offset
     icon: "mdi:tape-measure"
     unit_of_measurement: "cm"
@@ -340,11 +354,12 @@ number:
     max_value: 50
     step: 0.1
     mode: box
-    optimistic: true
+    optimistic: false
     restore_value: true
     initial_value: 0
-    on_value:
+    set_action:
       then:
         - lambda: |-
             id(installation_offset_cm) = x;
+            id(installation_offset).publish_state(x);
             ESP_LOGI("config", "Installation offset set to %.1f cm (%.1f in)", x, x / 2.54);

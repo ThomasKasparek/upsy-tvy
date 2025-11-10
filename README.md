@@ -16,7 +16,6 @@ ESPHome package for controlling Vevor TV lifts using an ESP32 with Home Assistan
 - Unit selection (centimeters or inches)
 - Min/Max height limits
 - Installation offset adjustment
-- Debug level control
 
 ✅ **Home Assistant Ready**
 - Native ESPHome integration
@@ -149,10 +148,9 @@ See [`example.yaml`](example.yaml) for a complete standalone configuration.
 | Setting | Description | Range |
 |---------|-------------|-------|
 | Height Units | cm or inches | - |
-| Min Target Height | Minimum safe height | 40-130 cm |
-| Max Target Height | Maximum safe height | 40-130 cm |
-| Installation Offset | Adjust for TV position | -50 to +50 cm |
-| Debug Level | Log verbosity | ERROR to VERBOSE |
+| Height Min | Minimum safe height | 40-130 cm |
+| Height Max | Maximum safe height | 40-130 cm |
+| Height Offset | Adjust for TV position | -50 to +50 cm |
 
 ## Usage
 
@@ -161,21 +159,20 @@ See [`example.yaml`](example.yaml) for a complete standalone configuration.
 After installation, the following entities will appear in Home Assistant:
 
 **Buttons:**
-- `Lift Up` - Move lift up
-- `Lift Down` - Move lift down
-- `Lift Stop` - Stop movement
+- `Adjust Up` - Move lift up
+- `Adjust Down` - Move lift down
+- `Adjust Stop` - Stop movement
 - `Preset 1-4` - Recall saved positions
 - `Set Preset 1-4` - Save current position
 
 **Sensors:**
-- `TV Lift Height` - Current height (cm or in)
+- `Height` - Current height (cm or in)
 
 **Configuration:**
 - `Height Units` - Select cm or inches
-- `Debug Level` - Control log verbosity
-- `Min Target Height` - Set minimum height
-- `Max Target Height` - Set maximum height
-- `Installation Offset` - Adjust height reading
+- `Height Min` - Set minimum height
+- `Height Max` - Set maximum height
+- `Height Offset` - Adjust height reading
 
 ### Example Automations
 

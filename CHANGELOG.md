@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2024-11-09
+
+### Changed
+- Renamed entities for better alphabetical ordering in UI:
+  - "Up/Down/Stop" → "Adjust Up/Adjust Down/Adjust Stop"
+  - "Min Height" → "Height Min"
+  - "Max Height" → "Height Max"
+  - "Installation Offset" → "Height Offset"
+- Removed non-functional debug level selector (logger level is now set in configuration)
+- Removed Package Version entity (version info available via project metadata)
+
+### Fixed
+- Unit conversion now properly updates displayed values when switching between cm/in
+- Simplified unit switching logic for better reliability
+
 ## [1.0.0] - 2024-11-09
 
 ### Added

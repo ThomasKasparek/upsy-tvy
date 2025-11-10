@@ -113,13 +113,13 @@ wifi_password: "YourWiFiPassword"
    - Click on it
 
 2. **Try the buttons:**
-   - Press `Lift Up` - lift should move up
-   - Press `Lift Stop` - lift should stop
-   - Press `Lift Down` - lift should move down
+   - Press `Adjust Up` - lift should move up
+   - Press `Adjust Stop` - lift should stop
+   - Press `Adjust Down` - lift should move down
 
 3. **Check height sensor:**
    - Move the lift
-   - Watch "TV Lift Height" update in real-time
+   - Watch "Height" update in real-time
 
 ## Step 6: Set Presets (2 minutes)
 
@@ -172,7 +172,7 @@ automation:
 If sensor doesn't match actual height:
 
 1. Go to device in Home Assistant
-2. Find `Installation Offset`
+2. Find `Height Offset`
 3. Add or subtract difference
 4. Example: Sensor = 95cm, Actual = 100cm → Set offset to +5
 
@@ -186,7 +186,7 @@ If sensor doesn't match actual height:
 ### "Buttons don't move lift"
 - Check RJ45 cable connection
 - Verify GPIO pins in config (17 and 16 for Upsy Desky)
-- Set Debug Level to DEBUG and check logs
+- Check logs for debug information
 
 ### "No height reading"
 - Move the lift to generate data
