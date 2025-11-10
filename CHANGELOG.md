@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2024-11-09
+
+### Added
+- Initial release of Vevor TV Lift ESPHome integration
+- Full lift control (Up, Down, Stop)
+- 4 preset positions (recall and set memory)
+- Real-time height monitoring with calibrated sensor
+- Unit selection (centimeters/inches)
+- Configurable height limits (min/max)
+- Installation offset adjustment for precise height readings
+- Debug level control (ERROR, WARN, INFO, DEBUG, VERBOSE)
+- Home Assistant integration via ESPHome
+- Web interface for local control
+- Comprehensive documentation
+- Example configuration for Upsy Desky hardware
+- MIT license
+- Communication protocol documentation
+
+### Technical Details
+- Baud rate: 9600
+- GPIO mapping: TX=17, RX=16
+- Height formula: `(raw_value / 44.38) + 0.8 + offset`
+- Supports ESP32 with ESP-IDF framework
+
+### Credits
+- Inspired by Upsy Desky project by TJ Horner
+- Protocol research from Vevor TV Lift Control by yepher
+- Community testing and feedback
+
+## [Unreleased]
+
+### Planned Features
+- Target height slider (move to specific height)
+- Automatic safety stop at min/max limits
+- Movement time tracking
+- Position memory on power loss
+- Multi-language support
+- Advanced automation examples

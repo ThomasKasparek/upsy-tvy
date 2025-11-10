@@ -1,0 +1,347 @@
+# =============================================================================
+# VEVOR TV LIFT - ESPHOME PACKAGE
+# =============================================================================
+# This package provides full control of Vevor TV lifts via ESPHome
+# Hardware: Upsy Desky ESP32 board (or compatible ESP32 with UART)
+# Author: Community contribution
+# License: MIT
+# Inspired by: Upsy Desky project (https://upsy-desky.tjhorner.dev/)
+# =============================================================================
+
+# =============================================================================
+# VEVOR TV LIFT COMMUNICATION PROTOCOL
+# =============================================================================
+# Baud Rate: 9600
+# Command Format: 55 AA [CMD] [CMD] [CMD]  (5 bytes, command repeated 3x)
+# Height Format:  55 AA [A5/A6] [LOW] [HIGH] [CHKSUM]  (6 bytes)
+#
+# ┌─────────────────┬──────────────────┬─────────────────────────────────────┐
+# │ Command         │ Hex Code         │ Description                         │
+# ├─────────────────┼──────────────────┼─────────────────────────────────────┤
+# │ UP              │ 55 AA E1 E1 E1   │ Move lift up (motor on)             │
+# │ DOWN            │ 55 AA E2 E2 E2   │ Move lift down (motor on)           │
+# │ STOP            │ 55 AA E3 E3 E3   │ Stop movement                       │
+# │ WAKE DISPLAY    │ 55 AA F0 F0 F0   │ Wake keypad display (auto on move)  │
+# │ PRESET 1        │ 55 AA D1 D1 D1   │ Go to saved preset 1                │
+# │ PRESET 2        │ 55 AA D2 D2 D2   │ Go to saved preset 2                │
+# │ PRESET 3        │ 55 AA D3 D3 D3   │ Go to saved preset 3                │
+# │ PRESET 4        │ 55 AA D7 D7 D7   │ Go to saved preset 4                │
+# │ SET MEMORY 1    │ 55 AA C1 C1 C1   │ Save current height as preset 1     │
+# │ SET MEMORY 2    │ 55 AA C2 C2 C2   │ Save current height as preset 2     │
+# │ SET MEMORY 3    │ 55 AA C3 C3 C3   │ Save current height as preset 3     │
+# │ SET MEMORY 4    │ 55 AA C4 C4 C4   │ Save current height as preset 4     │
+# └─────────────────┴──────────────────┴─────────────────────────────────────┘
+#
+# Height Data Stream (GPIO 16 RX):
+#   - Byte 0-1: Header (55 AA)
+#   - Byte 2:   A5 = moving up, A6 = moving down, 95 = status
+#   - Byte 3-4: 16-bit little-endian raw height value
+#   - Byte 5:   Checksum
+#   - Formula:  height_cm = (raw_value / 44.38) + 0.8 + offset
+#
+# GPIO Mapping (Upsy Desky → Vevor via RJ45):
+#   - GPIO 16 RX: Height data from lift → display
+#   - GPIO 17 TX: Commands from ESP32 → lift (shares bus with keypad)
+# =============================================================================
+
+# Global variables for configuration
+globals:
+  - id: use_metric
+    type: bool
+    restore_value: true
+    initial_value: 'true'
+    
+  - id: min_height_cm
+    type: float
+    restore_value: true
+    initial_value: '60.0'
+    
+  - id: max_height_cm
+    type: float
+    restore_value: true
+    initial_value: '125.0'
+    
+  - id: installation_offset_cm
+    type: float
+    restore_value: true
+    initial_value: '0.0'
+
+# UART Configuration
+uart:
+  - id: uart_lift_tx
+    baud_rate: 9600
+    tx_pin: ${tx_pin}
+    
+  - id: uart_lift_rx
+    baud_rate: 9600
+    rx_pin: ${rx_pin}
+    debug:
+      direction: RX
+      dummy_receiver: true
+      after:
+        timeout: 100ms
+      sequence:
+        - lambda: |-
+            std::string hex_str = "";
+            for (uint8_t byte : bytes) {
+              char buf[4];
+              sprintf(buf, "%02X ", byte);
+              hex_str += buf;
+            }
+            ESP_LOGD("lift_data", "Height data: %s", hex_str.c_str());
+            
+            if (bytes.size() == 6 && bytes[0] == 0x55 && bytes[1] == 0xAA) {
+              if (bytes[2] == 0xA5 || bytes[2] == 0xA6) {
+                uint16_t raw_height = (bytes[4] << 8) | bytes[3];
+                float height_cm = (raw_height / 44.38) + 0.8;
+                height_cm += id(installation_offset_cm);
+                
+                float height_display = height_cm;
+                if (!id(use_metric)) {
+                  height_display = height_cm / 2.54;
+                }
+                
+                ESP_LOGD("lift_height", "Raw: %d, Height: %.1f %s (offset: %.1f cm)", 
+                         raw_height, height_display, id(use_metric) ? "cm" : "in", id(installation_offset_cm));
+                
+                if (id(tv_lift_height).state != height_display) {
+                  id(tv_lift_height).publish_state(height_display);
+                }
+              }
+            }
+
+# Status LED (optional, can be overridden)
+light:
+  - platform: status_led
+    name: "${friendly_name} Status"
+    pin: ${status_led_pin}
+
+# Lift Control Buttons
+button:
+  - platform: template
+    name: "${friendly_name} Up"
+    icon: "mdi:arrow-up-bold"
+    on_press:
+      - logger.log: "Sending UP command (55 AA E1 E1 E1)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xE1, 0xE1, 0xE1]
+      
+  - platform: template
+    name: "${friendly_name} Down"
+    icon: "mdi:arrow-down-bold"
+    on_press:
+      - logger.log: "Sending DOWN command (55 AA E2 E2 E2)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xE2, 0xE2, 0xE2]
+      
+  - platform: template
+    name: "${friendly_name} Stop"
+    icon: "mdi:stop"
+    on_press:
+      - logger.log: "Sending STOP command (55 AA E3 E3 E3)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xE3, 0xE3, 0xE3]
+
+  - platform: template
+    name: "${friendly_name} Preset 1"
+    icon: "mdi:numeric-1-box"
+    on_press:
+      - logger.log: "Recalling Preset 1 (55 AA D1 D1 D1)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xD1, 0xD1, 0xD1]
+      
+  - platform: template
+    name: "${friendly_name} Preset 2"
+    icon: "mdi:numeric-2-box"
+    on_press:
+      - logger.log: "Recalling Preset 2 (55 AA D2 D2 D2)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xD2, 0xD2, 0xD2]
+      
+  - platform: template
+    name: "${friendly_name} Preset 3"
+    icon: "mdi:numeric-3-box"
+    on_press:
+      - logger.log: "Recalling Preset 3 (55 AA D3 D3 D3)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xD3, 0xD3, 0xD3]
+      
+  - platform: template
+    name: "${friendly_name} Preset 4"
+    icon: "mdi:numeric-4-box"
+    on_press:
+      - logger.log: "Recalling Preset 4 (55 AA D7 D7 D7)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xD7, 0xD7, 0xD7]
+
+  - platform: template
+    name: "${friendly_name} Set Preset 1"
+    icon: "mdi:content-save-outline"
+    on_press:
+      - logger.log: "Saving current height as Preset 1 (55 AA C1 C1 C1)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xC1, 0xC1, 0xC1]
+      
+  - platform: template
+    name: "${friendly_name} Set Preset 2"
+    icon: "mdi:content-save-outline"
+    on_press:
+      - logger.log: "Saving current height as Preset 2 (55 AA C2 C2 C2)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xC2, 0xC2, 0xC2]
+      
+  - platform: template
+    name: "${friendly_name} Set Preset 3"
+    icon: "mdi:content-save-outline"
+    on_press:
+      - logger.log: "Saving current height as Preset 3 (55 AA C3 C3 C3)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xC3, 0xC3, 0xC3]
+      
+  - platform: template
+    name: "${friendly_name} Set Preset 4"
+    icon: "mdi:content-save-outline"
+    on_press:
+      - logger.log: "Saving current height as Preset 4 (55 AA C4 C4 C4)"
+      - uart.write:
+          id: uart_lift_tx
+          data: [0x55, 0xAA, 0xC4, 0xC4, 0xC4]
+
+# TV Lift Height Sensor
+sensor:
+  - platform: template
+    name: "${friendly_name} Height"
+    id: tv_lift_height
+    unit_of_measurement: "cm"
+    icon: "mdi:arrow-expand-vertical"
+    accuracy_decimals: 1
+    update_interval: never
+    on_value:
+      then:
+        - lambda: |-
+            auto unit = id(use_metric) ? "cm" : "in";
+            if (strcmp(id(tv_lift_height).get_unit_of_measurement().c_str(), unit) != 0) {
+              id(tv_lift_height).set_unit_of_measurement(unit);
+            }
+
+# Configuration Settings
+select:
+  - platform: template
+    name: "${friendly_name} Height Units"
+    id: height_units
+    icon: "mdi:ruler"
+    optimistic: true
+    options:
+      - "Centimeters"
+      - "Inches"
+    initial_option: "Centimeters"
+    restore_value: true
+    on_value:
+      then:
+        - lambda: |-
+            bool new_metric = (x == "Centimeters");
+            if (id(use_metric) != new_metric) {
+              id(use_metric) = new_metric;
+              auto unit = new_metric ? "cm" : "in";
+              id(tv_lift_height).set_unit_of_measurement(unit);
+              id(min_target_height).set_unit_of_measurement(unit);
+              id(max_target_height).set_unit_of_measurement(unit);
+            }
+  
+  - platform: template
+    name: "${friendly_name} Debug Level"
+    id: debug_level
+    icon: "mdi:bug"
+    optimistic: true
+    options:
+      - "ERROR"
+      - "WARN"
+      - "INFO"
+      - "DEBUG"
+      - "VERBOSE"
+    initial_option: "INFO"
+    restore_value: true
+    on_value:
+      then:
+        - logger.log:
+            format: "Debug level changed to: %s"
+            args: ['x.c_str()']
+        - lambda: |-
+            if (x == "ERROR") logger::global_logger->set_level(logger::LOG_LEVEL_ERROR);
+            else if (x == "WARN") logger::global_logger->set_level(logger::LOG_LEVEL_WARN);
+            else if (x == "INFO") logger::global_logger->set_level(logger::LOG_LEVEL_INFO);
+            else if (x == "DEBUG") logger::global_logger->set_level(logger::LOG_LEVEL_DEBUG);
+            else if (x == "VERBOSE") logger::global_logger->set_level(logger::LOG_LEVEL_VERBOSE);
+
+number:
+  - platform: template
+    name: "${friendly_name} Min Target Height"
+    id: min_target_height
+    icon: "mdi:arrow-collapse-down"
+    unit_of_measurement: "cm"
+    min_value: 40
+    max_value: 130
+    step: 1
+    mode: slider
+    optimistic: true
+    restore_value: true
+    initial_value: 60
+    on_value:
+      then:
+        - lambda: |-
+            if (id(use_metric)) {
+              id(min_height_cm) = x;
+            } else {
+              id(min_height_cm) = x * 2.54;
+            }
+            ESP_LOGI("config", "Min height set to %.1f cm (%.1f in)", id(min_height_cm), id(min_height_cm) / 2.54);
+  
+  - platform: template
+    name: "${friendly_name} Max Target Height"
+    id: max_target_height
+    icon: "mdi:arrow-collapse-up"
+    unit_of_measurement: "cm"
+    min_value: 40
+    max_value: 130
+    step: 1
+    mode: slider
+    optimistic: true
+    restore_value: true
+    initial_value: 125
+    on_value:
+      then:
+        - lambda: |-
+            if (id(use_metric)) {
+              id(max_height_cm) = x;
+            } else {
+              id(max_height_cm) = x * 2.54;
+            }
+            ESP_LOGI("config", "Max height set to %.1f cm (%.1f in)", id(max_height_cm), id(max_height_cm) / 2.54);
+  
+  - platform: template
+    name: "${friendly_name} Installation Offset"
+    id: installation_offset
+    icon: "mdi:tape-measure"
+    unit_of_measurement: "cm"
+    min_value: -50
+    max_value: 50
+    step: 0.1
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    on_value:
+      then:
+        - lambda: |-
+            id(installation_offset_cm) = x;
+            ESP_LOGI("config", "Installation offset set to %.1f cm (%.1f in)", x, x / 2.54);

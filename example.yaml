@@ -1,0 +1,72 @@
+# =============================================================================
+# EXAMPLE CONFIGURATION - VEVOR TV LIFT WITH UPSY DESKY
+# =============================================================================
+# This is an example configuration showing how to use the Vevor TV Lift package
+# with the Upsy Desky hardware.
+#
+# Copy this file to your ESPHome config directory and customize as needed.
+# =============================================================================
+
+substitutions:
+  device_name: upsy-tvy
+  friendly_name: TV Lift
+  
+  # GPIO pins for Upsy Desky hardware
+  tx_pin: "17"  # GPIO 17: TX to send commands to lift
+  rx_pin: "16"  # GPIO 16: RX to receive height data from lift
+  status_led_pin: "23"  # GPIO 23: Onboard status LED
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+
+# Use the Vevor TV Lift package from GitHub
+packages:
+  vevor_tv_lift:
+    url: https://github.com/ThomasKasparek/upsy-tvy
+    ref: main
+    files: [vevor-tv-lift.yaml]
+    refresh: 1d
+
+# ESP32 Configuration
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+# Logger configuration
+logger:
+  level: INFO
+  baud_rate: 0  # Disable serial logging (using UART pins)
+
+# WiFi Configuration
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  
+  # Fallback hotspot (captive portal) for when WiFi fails
+  ap:
+    ssid: "${friendly_name} Fallback"
+    password: "vevor12345678"
+
+captive_portal:
+
+# Home Assistant API
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+# Over-The-Air updates
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# Web server (optional - provides local web interface)
+web_server:
+  port: 80
+
+# Additional button for convenience
+button:
+  - platform: restart
+    name: "${friendly_name} Restart"
