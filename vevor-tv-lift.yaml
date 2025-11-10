@@ -249,13 +249,15 @@ select:
     on_value:
       then:
         - lambda: |-
+            // Update metric/imperial setting
             bool new_metric = (x == "Centimeters");
             if (id(use_metric) != new_metric) {
               id(use_metric) = new_metric;
+              // Update units for all height-related components
               auto unit = new_metric ? "cm" : "in";
               id(tv_lift_height).set_unit_of_measurement(unit);
-              id(min_target_height).set_unit_of_measurement(unit);
-              id(max_target_height).set_unit_of_measurement(unit);
+              id(min_target_height).traits.set_unit_of_measurement(unit);
+              id(max_target_height).traits.set_unit_of_measurement(unit);
             }
   
   - platform: template
@@ -277,11 +279,12 @@ select:
             format: "Debug level changed to: %s"
             args: ['x.c_str()']
         - lambda: |-
-            if (x == "ERROR") logger::global_logger->set_level(logger::LOG_LEVEL_ERROR);
-            else if (x == "WARN") logger::global_logger->set_level(logger::LOG_LEVEL_WARN);
-            else if (x == "INFO") logger::global_logger->set_level(logger::LOG_LEVEL_INFO);
-            else if (x == "DEBUG") logger::global_logger->set_level(logger::LOG_LEVEL_DEBUG);
-            else if (x == "VERBOSE") logger::global_logger->set_level(logger::LOG_LEVEL_VERBOSE);
+            // Update logger level dynamically
+            if (x == "ERROR") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_ERROR);
+            else if (x == "WARN") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_WARN);
+            else if (x == "INFO") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_INFO);
+            else if (x == "DEBUG") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_DEBUG);
+            else if (x == "VERBOSE") logger::global_logger->set_log_level(ESPHOME_LOG_LEVEL_VERBOSE);
 
 number:
   - platform: template
