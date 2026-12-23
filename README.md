@@ -1,7 +1,7 @@
 # Upsy-Tvy: Vevor TV Lift ESPHome Integration
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![ESPHome](https://img.shields.io/badge/ESPHome-2024.x-blue.svg)](https://esphome.io/)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.x-blue.svg)](https://esphome.io/)
 
 ESPHome package for controlling Vevor TV lifts using an ESP32 with Home Assistant integration. Provides full control of lift movement, presets, height monitoring, and configuration via a clean Home Assistant interface.
 
@@ -13,7 +13,7 @@ ESPHome package for controlling Vevor TV lifts using an ESP32 with Home Assistan
 - Real-time height monitoring
 
 ✅ **Smart Configuration**
-- Unit selection (centimeters or inches)
+- Compile-time unit selection (`cm` or `in` via `height_units` substitution)
 - Min/Max height limits
 - Installation offset adjustment
 
@@ -75,6 +75,7 @@ Any ESP32 board with UART pins can be used:
 substitutions:
   device_name: upsy-tvy
   friendly_name: TV Lift
+  height_units: "cm"  # "cm" or "in"
   tx_pin: "17"
   rx_pin: "16"
   status_led_pin: "23"
@@ -133,24 +134,24 @@ See [`example.yaml`](example.yaml) for a complete standalone configuration.
 
 ## Configuration
 
-### Required Substitutions
+### Substitutions
 
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `device_name` | Unique device name | `upsy-tvy` |
-| `friendly_name` | Display name | `TV Lift` |
-| `tx_pin` | GPIO for commands | `"17"` |
-| `rx_pin` | GPIO for height data | `"16"` |
-| `status_led_pin` | GPIO for status LED | `"23"` |
+| Variable | Required | Default | Description | Example |
+|----------|----------|---------|-------------|---------|
+| `device_name` | Yes | — | Unique device name | `upsy-tvy` |
+| `friendly_name` | Yes | — | Display name | `TV Lift` |
+| `tx_pin` | Yes | — | GPIO for commands | `"17"` |
+| `rx_pin` | Yes | — | GPIO for height data | `"16"` |
+| `status_led_pin` | Yes | — | GPIO for status LED | `"23"` |
+| `height_units` | No | `"cm"` | Display units (`"cm"` or `"in"`). Set at compile time for ESPHome 2026.3+ compatibility. | `"in"` |
 
 ### Optional Settings (via Home Assistant)
 
-| Setting | Description | Range |
-|---------|-------------|-------|
-| Height Units | cm or inches | - |
-| Height Min | Minimum safe height | 40-130 cm |
-| Height Max | Maximum safe height | 40-130 cm |
-| Height Offset | Adjust for TV position | -50 to +50 cm |
+| Setting | Description | Range (`cm` / `in`) |
+|---------|-------------|---------------------|
+| Height Min | Minimum safe height | `40–130 cm` / `16–51 in` |
+| Height Max | Maximum safe height | `40–130 cm` / `16–51 in` |
+| Height Offset | Adjust for TV position | `-50 to +50 cm` / `-20 to +20 in` |
 
 ## Usage
 
@@ -169,7 +170,6 @@ After installation, the following entities will appear in Home Assistant:
 - `Height` - Current height (cm or in)
 
 **Configuration:**
-- `Height Units` - Select cm or inches
 - `Height Min` - Set minimum height
 - `Height Max` - Set maximum height
 - `Height Offset` - Adjust height reading

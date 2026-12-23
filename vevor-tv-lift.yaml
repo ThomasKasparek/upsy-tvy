@@ -10,9 +10,21 @@
 
 # Project metadata (displays at bottom of WebUI)
 esphome:
+  min_version: "2025.8.0"
   project:
     name: "thomaskasparek.upsy-tvy"
-    version: "1.0.2"
+    version: "2.0.0"
+
+# Default package substitutions (override in your device YAML as needed)
+substitutions:
+  height_units: "cm"  # "cm" or "in" (compile-time; ESPHome 2026.3+ removed runtime unit changes)
+  height_min_limit: "${16 if height_units == 'in' else 40}"
+  height_max_limit: "${51 if height_units == 'in' else 130}"
+  height_min_initial: "${24 if height_units == 'in' else 60}"
+  height_max_initial: "${49 if height_units == 'in' else 125}"
+  offset_min_limit: "${-20 if height_units == 'in' else -50}"
+  offset_max_limit: "${20 if height_units == 'in' else 50}"
+  offset_step: "${0.05 if height_units == 'in' else 0.1}"
 
 # =============================================================================
 # VEVOR TV LIFT COMMUNICATION PROTOCOL
@@ -52,11 +64,6 @@ esphome:
 
 # Global variables for configuration
 globals:
-  - id: use_metric
-    type: bool
-    restore_value: true
-    initial_value: 'true'
-    
   - id: min_height_cm
     type: float
     restore_value: true
@@ -88,10 +95,11 @@ uart:
         timeout: 100ms
       sequence:
         - lambda: |-
+            const bool use_metric = (strcmp("${height_units}", "in") != 0);
             std::string hex_str = "";
             for (uint8_t byte : bytes) {
               char buf[4];
-              sprintf(buf, "%02X ", byte);
+              snprintf(buf, sizeof(buf), "%02X ", byte);
               hex_str += buf;
             }
             ESP_LOGD("lift_data", "Height data: %s", hex_str.c_str());
@@ -99,16 +107,13 @@ uart:
             if (bytes.size() == 6 && bytes[0] == 0x55 && bytes[1] == 0xAA) {
               if (bytes[2] == 0xA5 || bytes[2] == 0xA6) {
                 uint16_t raw_height = (bytes[4] << 8) | bytes[3];
-                float height_cm = (raw_height / 44.38) + 0.8;
+                float height_cm = (raw_height / 44.38f) + 0.8f;
                 height_cm += id(installation_offset_cm);
                 
-                float height_display = height_cm;
-                if (!id(use_metric)) {
-                  height_display = height_cm / 2.54;
-                }
+                float height_display = use_metric ? height_cm : (height_cm / 2.54f);
                 
                 ESP_LOGD("lift_height", "Raw: %d, Height: %.1f %s (offset: %.1f cm)", 
-                         raw_height, height_display, id(use_metric) ? "cm" : "in", id(installation_offset_cm));
+                         raw_height, height_display, "${height_units}", id(installation_offset_cm));
                 
                 if (id(tv_lift_height).state != height_display) {
                   id(tv_lift_height).publish_state(height_display);
@@ -229,130 +234,61 @@ sensor:
   - platform: template
     name: "Height"
     id: tv_lift_height
-    unit_of_measurement: "cm"
+    unit_of_measurement: "${height_units}"
     icon: "mdi:arrow-expand-vertical"
     accuracy_decimals: 1
     update_interval: never
-    on_value:
-      then:
-        - lambda: |-
-            auto unit = id(use_metric) ? "cm" : "in";
-            if (strcmp(id(tv_lift_height).get_unit_of_measurement().c_str(), unit) != 0) {
-              id(tv_lift_height).set_unit_of_measurement(unit);
-            }
 
 # Configuration Settings
-select:
-  - platform: template
-    name: "Height Units"
-    id: height_units
-    icon: "mdi:ruler"
-    optimistic: true
-    options:
-      - "Centimeters"
-      - "Inches"
-    initial_option: "Centimeters"
-    restore_value: true
-    on_value:
-      then:
-        - lambda: |-
-            // Update metric/imperial setting
-            bool new_metric = (x == "Centimeters");
-            if (id(use_metric) != new_metric) {
-              id(use_metric) = new_metric;
-              
-              // Update units for all height-related components
-              auto unit = new_metric ? "cm" : "in";
-              id(tv_lift_height).set_unit_of_measurement(unit);
-              id(min_target_height).traits.set_unit_of_measurement(unit);
-              id(max_target_height).traits.set_unit_of_measurement(unit);
-              id(installation_offset).traits.set_unit_of_measurement(unit);
-              
-              // Update ranges and current values
-              if (new_metric) {
-                // Switching to cm
-                id(min_target_height).traits.set_min_value(40);
-                id(min_target_height).traits.set_max_value(130);
-                id(max_target_height).traits.set_min_value(40);
-                id(max_target_height).traits.set_max_value(130);
-                id(installation_offset).traits.set_min_value(-50);
-                id(installation_offset).traits.set_max_value(50);
-                id(installation_offset).traits.set_step(0.1);
-                // Publish current values in cm
-                id(min_target_height).publish_state(id(min_height_cm));
-                id(max_target_height).publish_state(id(max_height_cm));
-                id(installation_offset).publish_state(id(installation_offset_cm));
-              } else {
-                // Switching to inches
-                id(min_target_height).traits.set_min_value(16);
-                id(min_target_height).traits.set_max_value(51);
-                id(max_target_height).traits.set_min_value(16);
-                id(max_target_height).traits.set_max_value(51);
-                id(installation_offset).traits.set_min_value(-20);
-                id(installation_offset).traits.set_max_value(20);
-                id(installation_offset).traits.set_step(0.05);
-                // Publish current values in inches
-                id(min_target_height).publish_state(id(min_height_cm) / 2.54);
-                id(max_target_height).publish_state(id(max_height_cm) / 2.54);
-                id(installation_offset).publish_state(id(installation_offset_cm) / 2.54);
-              }
-            }
-
 number:
   - platform: template
     name: "Height Min"
     id: min_target_height
     icon: "mdi:arrow-collapse-down"
-    unit_of_measurement: "cm"
-    min_value: 40
-    max_value: 130
+    unit_of_measurement: "${height_units}"
+    min_value: ${height_min_limit}
+    max_value: ${height_max_limit}
     step: 1
     mode: slider
     optimistic: false
     restore_value: true
-    initial_value: 60
+    initial_value: ${height_min_initial}
     set_action:
       then:
         - lambda: |-
-            if (id(use_metric)) {
-              id(min_height_cm) = x;
-            } else {
-              id(min_height_cm) = x * 2.54;
-            }
+            const bool use_metric = (strcmp("${height_units}", "in") != 0);
+            id(min_height_cm) = use_metric ? x : (x * 2.54f);
             id(min_target_height).publish_state(x);
-            ESP_LOGI("config", "Min height set to %.1f cm (%.1f in)", id(min_height_cm), id(min_height_cm) / 2.54);
+            ESP_LOGI("config", "Min height set to %.1f cm (%.1f in)", id(min_height_cm), id(min_height_cm) / 2.54f);
   
   - platform: template
     name: "Height Max"
     id: max_target_height
     icon: "mdi:arrow-collapse-up"
-    unit_of_measurement: "cm"
-    min_value: 40
-    max_value: 130
+    unit_of_measurement: "${height_units}"
+    min_value: ${height_min_limit}
+    max_value: ${height_max_limit}
     step: 1
     mode: slider
     optimistic: false
     restore_value: true
-    initial_value: 125
+    initial_value: ${height_max_initial}
     set_action:
       then:
         - lambda: |-
-            if (id(use_metric)) {
-              id(max_height_cm) = x;
-            } else {
-              id(max_height_cm) = x * 2.54;
-            }
+            const bool use_metric = (strcmp("${height_units}", "in") != 0);
+            id(max_height_cm) = use_metric ? x : (x * 2.54f);
             id(max_target_height).publish_state(x);
-            ESP_LOGI("config", "Max height set to %.1f cm (%.1f in)", id(max_height_cm), id(max_height_cm) / 2.54);
+            ESP_LOGI("config", "Max height set to %.1f cm (%.1f in)", id(max_height_cm), id(max_height_cm) / 2.54f);
   
   - platform: template
     name: "Height Offset"
     id: installation_offset
     icon: "mdi:tape-measure"
-    unit_of_measurement: "cm"
-    min_value: -50
-    max_value: 50
-    step: 0.1
+    unit_of_measurement: "${height_units}"
+    min_value: ${offset_min_limit}
+    max_value: ${offset_max_limit}
+    step: ${offset_step}
     mode: box
     optimistic: false
     restore_value: true
@@ -360,6 +296,8 @@ number:
     set_action:
       then:
         - lambda: |-
-            id(installation_offset_cm) = x;
+            const bool use_metric = (strcmp("${height_units}", "in") != 0);
+            id(installation_offset_cm) = use_metric ? x : (x * 2.54f);
             id(installation_offset).publish_state(x);
-            ESP_LOGI("config", "Installation offset set to %.1f cm (%.1f in)", x, x / 2.54);
+            ESP_LOGI("config", "Installation offset set to %.2f cm (%.2f in)",
+                     id(installation_offset_cm), id(installation_offset_cm) / 2.54f);
