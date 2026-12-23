@@ -10,6 +10,7 @@
 substitutions:
   device_name: upsy-tvy
   friendly_name: TV Lift
+  height_units: "cm"  # "cm" or "in" (set at compile time)
   
   # GPIO pins for Upsy Desky hardware
   tx_pin: "17"  # GPIO 17: TX to send commands to lift

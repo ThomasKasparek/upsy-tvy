@@ -38,6 +38,7 @@ See wiring table in [README.md](README.md#wiring)
 substitutions:
   device_name: upsy-tvy
   friendly_name: TV Lift
+  height_units: "cm"  # "cm" or "in"
   tx_pin: "17"
   rx_pin: "16"
   status_led_pin: "23"
