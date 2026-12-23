@@ -18,13 +18,13 @@ esphome:
 # Default package substitutions (override in your device YAML as needed)
 substitutions:
   height_units: "cm"  # "cm" or "in" (compile-time; ESPHome 2026.3+ removed runtime unit changes)
-  height_min_limit: "${16 if height_units == 'in' else 40}"
-  height_max_limit: "${51 if height_units == 'in' else 130}"
-  height_min_initial: "${24 if height_units == 'in' else 60}"
-  height_max_initial: "${49 if height_units == 'in' else 125}"
-  offset_min_limit: "${-20 if height_units == 'in' else -50}"
-  offset_max_limit: "${20 if height_units == 'in' else 50}"
-  offset_step: "${0.05 if height_units == 'in' else 0.1}"
+  height_min_limit: "${ 16 if height_units == 'in' else 40 }"
+  height_max_limit: "${ 51 if height_units == 'in' else 130 }"
+  height_min_initial: "${ 24 if height_units == 'in' else 60 }"
+  height_max_initial: "${ 49 if height_units == 'in' else 125 }"
+  offset_min_limit: "${ -20 if height_units == 'in' else -50 }"
+  offset_max_limit: "${ 20 if height_units == 'in' else 50 }"
+  offset_step: "${ 0.05 if height_units == 'in' else 0.1 }"
 
 # =============================================================================
 # VEVOR TV LIFT COMMUNICATION PROTOCOL
